@@ -1,4 +1,4 @@
-import * as AuthRepository from "./AuthRepository.js";
+import * as AuthRepository from "../persistence/AuthRepository.js";
 
 export function loginWithEmail(email, password) {
     if (!email || !password) {

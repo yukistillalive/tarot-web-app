@@ -17,9 +17,16 @@ mountedApp.render(<div>hello world!</div>);*/
 
 
 import { reactiveModel } from "./mobxReactiveModel.js";
+import { reaction } from "mobx";
+import { connectToApi } from "./services/TarotApiService.js";
+import { connectToPersistence } from "./services/PersistenceService.js";
 import { createElement, Fragment } from "react";
-import { ReactRoot } from "./reactjs/ReactRoot.jsx";
+import { ReactRoot } from "./presenters/ReactRoot.jsx";
 import { createRoot } from "react-dom/client";
+
+// Side effects react to model state; the model itself imports neither API nor Firebase code
+connectToApi(reactiveModel, reaction);
+connectToPersistence(reactiveModel, reaction);
 
 window.React = { createElement, Fragment }; // needed in the lab because it works with both React and Vue
 

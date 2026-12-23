@@ -1,5 +1,6 @@
 import { RegisterView } from "/src/views/registerView.jsx";
 import { useEffect, useState } from "react";
+import { registerWithEmail, registerWithGoogle } from "/src/services/AuthService.js";
 
 function Register(props) {
     const [loading, setLoading] = useState(false);
@@ -26,7 +27,7 @@ function Register(props) {
     function handleRegister() {
         setLoading(true);
         setError(null);
-        props.model.registerWithEmail({ email, password, confirmPassword, displayName, avatarFile })
+        registerWithEmail({ email, password, confirmPassword, displayName, avatarFile })
             .then(function successACB() { window.location.hash = "#/"; })
             .catch(function errorACB(err) { setError(err.message); })
             .finally(function doneACB() { setLoading(false); });
@@ -35,7 +36,7 @@ function Register(props) {
     function handleGoogleRegister() {
         setLoading(true);
         setError(null);
-        props.model.registerWithGoogle(avatarFile)
+        registerWithGoogle(avatarFile)
             .then(function successACB() { window.location.hash = "#/"; })
             .catch(function errorACB(err) { setError(err.message); })
             .finally(function doneACB() { setLoading(false); });

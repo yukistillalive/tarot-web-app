@@ -1,5 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { ProfileView } from "/src/views/profileView.jsx";
+import { logout, updateAvatar } from "/src/services/AuthService.js";
 
 
 
@@ -21,11 +22,14 @@ const Profile = observer(// observer needed for the presenter to update (its vie
         );
 
         function handleLogoutACB() {
-            props.model.logout();
+            logout().catch(function logoutErrorACB(err) { console.error("Failed to log out:", err); });
         }
 
         function handleAvatarChangeACB(file) {
-            props.model.uploadAvatar(file);
+            if (!props.model.currentUser) return;
+            updateAvatar(props.model.currentUser, file)
+                .then(function avatarUploadedACB(photoURL) { props.model.setPhotoURL(photoURL); })
+                .catch(function avatarErrorACB(err) { console.error("Failed to upload avatar:", err); });
         }
 
 

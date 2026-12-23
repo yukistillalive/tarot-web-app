@@ -1,6 +1,7 @@
 import { observer } from "mobx-react-lite";
 import { LoginView } from "/src/views/loginView.jsx";
 import { useEffect, useState } from "react";
+import { loginWithEmail, loginWithGoogle, resetPassword } from "/src/services/AuthService.js";
 
 const Login = observer(
     function Login(props) {
@@ -21,7 +22,7 @@ const Login = observer(
             setLoading(true);
             setError(null);
             setResetMessage(null);
-            props.model.loginWithEmail(email, password)
+            loginWithEmail(email, password)
                 .then(function successACB() { window.location.hash = "#/tutorial"; })
                 .catch(function errorACB(err) { setError(err.message); })
                 .finally(function doneACB() { setLoading(false); });
@@ -31,7 +32,7 @@ const Login = observer(
             setLoading(true);
             setError(null);
             setResetMessage(null);
-            props.model.loginWithGoogle()
+            loginWithGoogle()
                 .then(function successACB() { window.location.hash = "#/tutorial"; })
                 .catch(function errorACB(err) { setError(err.message); })
                 .finally(function doneACB() { setLoading(false); });
@@ -40,7 +41,7 @@ const Login = observer(
         function handleForgotPassword() {
             setError(null);
             setResetMessage(null);
-            props.model.resetPassword(email)
+            resetPassword(email)
                 .then(function resetSentACB() { setResetMessage("Password reset email sent. Check your inbox."); })
                 .catch(function resetErrorACB(err) { setError(err.message); });
         }

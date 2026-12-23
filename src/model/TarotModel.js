@@ -1,8 +1,8 @@
-import { tarotReading } from "./cardSource.js";
 import { tarotCards } from "/src/data/tarotCards.js";
-import { resolvePromise } from "./resolvePromise.js";
-import { getCardImagePath, getCardId } from "./cardMap.js";
-import { updateAvatar, loginWithEmail, loginWithGoogle, registerWithEmail, registerWithGoogle, resetPassword, logout } from "./AuthService.js";
+import { getCardImagePath, getCardId } from "/src/data/cardMap.js";
+
+// Application state and synchronous mutators only.
+// Side effects (API, Firebase) live in TarotApiService.js / PersistenceService.js and react to this state.
 
 export const model = {
 
@@ -13,66 +13,59 @@ export const model = {
     photoURL: null,         // tracked separately so MobX reacts to avatar updates
     authInitialized: false, // false until onAuthStateChanged fires for the first time
 
-    // Called by onAuthStateChanged in mobxReactiveModel
+    // Called by onAuthStateChanged (see PersistenceService.js)
     setUser(user) {
         this.currentUser = user;
         this.isLoggedIn = !!user;
         this.photoURL = user ? user.photoURL : null;
+        this.resetReading();
         this.historyRecords = [];
     },
 
-    logout() {
-    this.cards = [];
-    this.divineParam = {};
-    return logout();
-},
+    setAuthInitialized() { this.authInitialized = true; },
 
-
-    // Login Page (Tianyang)
-
-    loginWithEmail(email, password) {
-        return loginWithEmail(email, password);
-    },
-
-    loginWithGoogle() {
-        return loginWithGoogle();
-    },
-
-    resetPassword(email) {
-        return resetPassword(email);
-    },
-
-
-    // Register Page (Tianyang)
-
-    registerWithEmail(formData) { return registerWithEmail(formData); },
-    registerWithGoogle(avatarFile) { return registerWithGoogle(avatarFile); },
-
-
-    // Profile Page (Yuewei)
-
-    uploadAvatar(file) {
-        if (!this.currentUser) return;
-        return updateAvatar(this.currentUser, file)
-            .then(function avatarUploadedACB(newPhotoURL) { this.photoURL = newPhotoURL; }.bind(this))
-            .catch(function avatarErrorACB(err) { console.error("Failed to upload avatar:", err); });
-    },
+    setPhotoURL(photoURL) { this.photoURL = photoURL; },
 
 
     // Dash Page (Yue)
 
-    divineParam: {},      // { type: string, query: string } — user's current spread selection
-    divinePromise: {},    // promise state object { promise, data, error } managed by resolvePromise
+    divineParam: {},        // { type: string, query: string } — user's current spread selection
+    readingRequest: null,   // { id, type, query } — set by startDivination; TarotApiService reacts to it
+    divinePromise: { promise: null, data: null, error: null }, // state of the in-flight API request
     currentReadingId: null, // ID generated at the start of a reading; used for /results/:recordId routing
 
     setDivineType(type) { this.divineParam.type = type; },
     setDivineQuery(query) { this.divineParam.query = query; },
 
+    // Only records the user's intent; the API call is a side effect handled in TarotApiService.js
     startDivination() {
         this.currentReadingId = Date.now();
-        const prms = tarotReading(this.divineParam);
-        resolvePromise(prms, this.divinePromise);
-        prms.then(this.setTarotApiResponse.bind(this));
+        this.readingRequest = { id: this.currentReadingId, ...this.divineParam };
+    },
+
+    setDivinePromise(promise) { this.divinePromise = { promise: promise, data: null, error: null }; },
+
+    resolveDivinePromise(promise, response) {
+        if (this.divinePromise.promise !== promise) return; // stale request, a newer one has started
+        this.setTarotApiResponse(response);
+        this.divinePromise.data = response;
+    },
+
+    rejectDivinePromise(promise, error) {
+        if (this.divinePromise.promise !== promise) return;
+        this.divinePromise.error = error;
+    },
+
+    // Clears the current reading (e.g. on login/logout)
+    resetReading() {
+        this.cards = [];
+        this.positions = [];
+        this.interpretation = "";
+        this.error = null;
+        this.divineParam = {};
+        this.readingRequest = null;
+        this.divinePromise = { promise: null, data: null, error: null };
+        this.currentReadingId = null;
     },
 
 
@@ -110,20 +103,25 @@ export const model = {
 
     setHistoryRecords(records) { this.historyRecords = records; },
 
-    // Updates application state only; call via HistoryService.persistNewReading to also save
+    setHistoryRecordFirebaseId(readingId, firebaseId) {
+        const record = this.historyRecords.find(function findRecordACB(r) { return r.id === readingId; });
+        if (record) record.firebaseId = firebaseId;
+    },
+
+    // Updates application state only; HistoryService.persistNewReading also saves it
     addHistoryRecord(readingId) {
         const record = {
             id: readingId,
             date: new Date().toLocaleString(),
-            type: this.divineParam.type,
-            question: this.divineParam.query,
+            type: this.divineParam.type || "Past-Present-Future",
+            question: this.divineParam.query || "",
             cards: this.cards,
             positions: this.positions,
             interpretation: this.interpretation,
         };
         this.historyRecords.unshift(record);
         this.divineParam.query = "";
-        return record;
+        return this.historyRecords[0]; // the observable copy, so later updates stay reactive
     },
 
 
@@ -159,6 +157,22 @@ export const model = {
 
 
     // Details Page (Yuewei)
+
+    cardDetails: { cardId: null, loading: false, data: null, error: null }, // fetched by TarotApiService on request
+
+    requestCardDetails(cardId) { this.cardDetails = { cardId: cardId, loading: true, data: null, error: null }; },
+
+    setCardDetails(cardId, data) {
+        if (this.cardDetails.cardId !== cardId) return;
+        this.cardDetails.data = data;
+        this.cardDetails.loading = false;
+    },
+
+    setCardDetailsError(cardId, message) {
+        if (this.cardDetails.cardId !== cardId) return;
+        this.cardDetails.error = message;
+        this.cardDetails.loading = false;
+    },
 
     // Finds the image for a given cardId by searching divination results then full library
     getCardImage(cardId) {

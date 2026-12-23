@@ -1,12 +1,18 @@
-import {model} from "/src/TarotModel.js";
-import { observable, configure, reaction } from "mobx";
-import { connectToPersistence } from "./firestoreModel.js";
+import { model } from "/src/model/TarotModel.js";
+import { observable, action, configure, reaction } from "mobx";
 
-configure({ enforceActions: "never", });  // we don't use Mobx actions in the Lab
+// State may only change inside actions
+configure({ enforceActions: "observed" });
 
-export const reactiveModel = observable(model);
+// Every model method that changes state is an action. getCardImage only reads
+// state, so it stays a plain function and remains tracked when called from an observer.
+const READ_ONLY_METHODS = ["getCardImage"];
+const annotations = {};
+Object.keys(model).forEach(function annotateACB(key) {
+    if (typeof model[key] === "function" && !READ_ONLY_METHODS.includes(key)) annotations[key] = action;
+});
 
-// for degug purpose
+export const reactiveModel = observable(model, annotations);
+
+// for debug purpose
 window.myModel = reactiveModel;
-
-connectToPersistence(reactiveModel, reaction);

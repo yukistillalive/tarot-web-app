@@ -3,7 +3,7 @@ import { LibraryView } from "/src/views/libraryView.jsx";
 import { SearchFormView } from "/src/views/searchFormView.jsx";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
-import { getCardId } from "/src/cardMap.js";
+import { getCardId } from "/src/data/cardMap.js";
 
 const Library = observer(
     function Library(props){
